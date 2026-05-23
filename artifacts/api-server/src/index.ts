@@ -1,6 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { seedAdminUser } from "./lib/seed";
+import { createSessionTable, seedAdminUser } from "./lib/seed";
 
 const rawPort = process.env["PORT"];
 
@@ -16,15 +16,20 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-seedAdminUser().catch(err => {
-  logger.error({ err }, "Failed to seed admin user");
-});
+async function start() {
+  await createSessionTable();
+  await seedAdminUser();
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
-  }
+  app.listen(port, (err) => {
+    if (err) {
+      logger.error({ err }, "Error listening on port");
+      process.exit(1);
+    }
+    logger.info({ port }, "Server listening");
+  });
+}
 
-  logger.info({ port }, "Server listening");
+start().catch(err => {
+  logger.error({ err }, "Failed to start server");
+  process.exit(1);
 });
