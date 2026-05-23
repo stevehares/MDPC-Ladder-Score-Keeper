@@ -2,19 +2,26 @@ import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListScores, 
+  useListPlayers,
   useAdminUpdateScores,
   getListScoresQueryKey 
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { ArrowUp, ArrowDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AdminTab() {
   const { data: players, isLoading } = useListScores();
+  const { data: allPlayers } = useListPlayers();
   const updateScores = useAdminUpdateScores();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const prevRankMap = new Map<number, number | null>(
+    (allPlayers ?? []).map(p => [p.id, p.previousRank ?? null])
+  );
 
   const [localScores, setLocalScores] = useState<Record<number, (number|null)[]>>({});
   const initialized = useRef(false);
@@ -71,6 +78,7 @@ export default function AdminTab() {
           <TableHeader className="sticky top-0 bg-card z-10 shadow-sm">
             <TableRow>
               <TableHead className="w-16 text-center">Rank</TableHead>
+              <TableHead className="w-20 text-center">Prev</TableHead>
               <TableHead className="min-w-[150px]">Player</TableHead>
               {Array.from({ length: 10 }).map((_, i) => (
                 <TableHead key={i} className="w-20 text-center px-1">W{i + 1}</TableHead>
@@ -83,6 +91,20 @@ export default function AdminTab() {
               return (
                 <TableRow key={player.id}>
                   <TableCell className="text-center font-bold">{player.rank}</TableCell>
+                  <TableCell className="text-center">
+                    {(() => {
+                      const prev = prevRankMap.get(player.id);
+                      if (prev == null) return <span className="text-muted-foreground text-sm">—</span>;
+                      const change = prev - player.rank;
+                      return (
+                        <span className="flex items-center justify-center gap-0.5 text-sm font-mono">
+                          {prev}
+                          {change > 0 && <ArrowUp className="w-3 h-3 text-green-600" />}
+                          {change < 0 && <ArrowDown className="w-3 h-3 text-destructive" />}
+                        </span>
+                      );
+                    })()}
+                  </TableCell>
                   <TableCell className="font-medium whitespace-nowrap">{player.name}</TableCell>
                   {Array.from({ length: 10 }).map((_, i) => (
                     <TableCell key={i} className="p-1">
