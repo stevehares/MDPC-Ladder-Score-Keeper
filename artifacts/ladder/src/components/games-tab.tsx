@@ -42,6 +42,22 @@ export default function GamesTab() {
     return map;
   }, [allPlayers]);
 
+  const handleNewWeek = () => {
+    if (!window.confirm("Start a new week? This will clear all playing/out selections for this week.")) return;
+    const reset = players.map(p => ({ ...p, isPlaying: false, outReason: null }));
+    setPlayers(reset);
+    updateSession.mutate(
+      { data: { players: reset } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetGameSheetsQueryKey() });
+          toast({ title: "New week started — all selections cleared" });
+        }
+      }
+    );
+  };
+
   const handleGenerate = () => {
     updateSession.mutate(
       { data: { players } },
@@ -77,9 +93,14 @@ export default function GamesTab() {
       <div className="no-print space-y-4">
         <div className="flex justify-between items-center">
           <h2 className="text-xl font-bold">This Week's Players</h2>
-          <Button onClick={handleGenerate} disabled={updateSession.isPending}>
-            {updateSession.isPending ? "Generating..." : "Generate Games"}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleNewWeek} disabled={updateSession.isPending} data-testid="button-new-week">
+              New Week
+            </Button>
+            <Button onClick={handleGenerate} disabled={updateSession.isPending} data-testid="button-generate-games">
+              {updateSession.isPending ? "Generating..." : "Generate Games"}
+            </Button>
+          </div>
         </div>
 
         <div className="border rounded-md bg-card">
