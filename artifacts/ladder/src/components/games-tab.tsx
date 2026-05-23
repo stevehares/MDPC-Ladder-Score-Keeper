@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useGetGameSession, 
@@ -27,11 +27,23 @@ export default function GamesTab() {
   const [players, setPlayers] = useState<any[]>([]);
   const [printingGroupId, setPrintingGroupId] = useState<number | null>(null);
   const [printAll, setPrintAll] = useState(false);
+  const initialized = useRef(false);
 
   useEffect(() => {
-    if (session) {
+    if (!session) return;
+    if (!initialized.current) {
+      // First load: initialize from server state
       setPlayers(session.players.map(p => ({ ...p })));
+      initialized.current = true;
+      return;
     }
+    // Subsequent refetches: only add players not yet tracked locally
+    setPlayers(prev => {
+      const existingIds = new Set(prev.map((p: any) => p.playerId));
+      const newOnes = session.players.filter(p => !existingIds.has(p.playerId));
+      if (newOnes.length === 0) return prev;
+      return [...prev, ...newOnes.map(p => ({ ...p }))];
+    });
   }, [session]);
 
   const playerMap = useMemo(() => {
@@ -44,6 +56,7 @@ export default function GamesTab() {
 
   const handleNewWeek = () => {
     if (!window.confirm("Start a new week? This will clear all playing/out selections for this week.")) return;
+    initialized.current = false;
     const reset = players.map(p => ({ ...p, isPlaying: false, outReason: null }));
     setPlayers(reset);
     updateSession.mutate(
@@ -63,7 +76,6 @@ export default function GamesTab() {
       { data: { players } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetGameSheetsQueryKey() });
           toast({ title: "Games generated successfully" });
         }
@@ -118,22 +130,23 @@ export default function GamesTab() {
                 return (
                   <TableRow key={p.playerId}>
                     <TableCell className="text-center">
-                      <Checkbox 
+                      <Checkbox
                         checked={p.isPlaying}
                         onCheckedChange={(c) => {
                           const newPlayers = [...players];
-                          newPlayers[idx].isPlaying = !!c;
+                          newPlayers[idx] = { ...newPlayers[idx], isPlaying: !!c };
                           setPlayers(newPlayers);
                         }}
+                        data-testid={`checkbox-playing-${p.playerId}`}
                       />
                     </TableCell>
                     <TableCell className="font-medium">{playerName}</TableCell>
                     <TableCell>
-                      <Input 
+                      <Input
                         value={p.outReason || ""}
                         onChange={(e) => {
                           const newPlayers = [...players];
-                          newPlayers[idx].outReason = e.target.value;
+                          newPlayers[idx] = { ...newPlayers[idx], outReason: e.target.value };
                           setPlayers(newPlayers);
                         }}
                         disabled={p.isPlaying}
@@ -142,7 +155,7 @@ export default function GamesTab() {
                       />
                     </TableCell>
                   </TableRow>
-                )
+                );
               })}
             </TableBody>
           </Table>
@@ -162,41 +175,41 @@ export default function GamesTab() {
         {sheets?.map((group) => {
           const isPrintingThis = printAll || printingGroupId === group.groupNumber;
           return (
-            <div 
-              key={group.groupNumber} 
+            <div
+              key={group.groupNumber}
               className={`game-sheet-container ${isPrintingThis ? 'is-printing' : ''}`}
             >
               <Card className="game-sheet mb-6">
                 <CardHeader className="flex flex-row items-center justify-between no-print">
-                  <CardTitle>Group {group.groupNumber} ({group.size} Players - Play to {group.pointsToWin})</CardTitle>
+                  <CardTitle>Group {group.groupNumber} ({group.size} Players — Play to {group.pointsToWin})</CardTitle>
                   <Button variant="secondary" size="sm" onClick={() => handlePrint(group.groupNumber)}>
                     Print
                   </Button>
                 </CardHeader>
-                <CardContent className="print:pt-6">
-                  <div className="hidden print:block mb-4 text-center">
-                    <h2 className="text-2xl font-bold border-b pb-2">MDPC Ladder - Group {group.groupNumber}</h2>
-                    <p className="text-muted-foreground mt-1">Play to {group.pointsToWin} points</p>
+                <CardContent className="print:pt-4">
+                  <div className="hidden print:block mb-3 text-center">
+                    <h2 className="text-xl font-bold border-b pb-1">MDPC Ladder — Group {group.groupNumber}</h2>
+                    <p className="text-sm mt-0.5">Play to {group.pointsToWin} points</p>
                   </div>
                   <Table className="border print:border-black">
                     <TableHeader>
                       <TableRow className="print:border-black">
-                        <TableHead className="w-[200px] border-r print:border-black print:text-black">Player</TableHead>
-                        <TableHead className="w-16 border-r print:border-black print:text-black text-center">Drop</TableHead>
+                        <TableHead className="w-[180px] border-r print:border-black print:text-black">Player</TableHead>
+                        <TableHead className="w-14 border-r print:border-black print:text-black text-center">Drop</TableHead>
                         {Array.from({ length: group.size - 1 }).map((_, i) => (
                           <TableHead key={i} className="border-r print:border-black print:text-black text-center">Match {i + 1}</TableHead>
                         ))}
-                        <TableHead className="w-20 border-r print:border-black print:text-black text-center">Total</TableHead>
+                        <TableHead className="w-16 border-r print:border-black print:text-black text-center">Total</TableHead>
                         {group.size === 5 && (
-                          <TableHead className="w-20 print:border-black print:text-black text-center">Total+1</TableHead>
+                          <TableHead className="w-16 print:border-black print:text-black text-center">Total+1</TableHead>
                         )}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {group.players.map((p, i) => (
-                        <TableRow key={p.playerId} className="print:border-black h-16">
+                        <TableRow key={p.playerId} className="print:border-black print-row-tall">
                           <TableCell className="font-bold border-r print:border-black print:text-black">
-                            {p.rank}. {p.name}
+                            {p.name}
                           </TableCell>
                           <TableCell className="border-r print:border-black print:text-black text-center font-mono">
                             {p.dropScore != null ? p.dropScore : ""}
@@ -204,8 +217,8 @@ export default function GamesTab() {
                           {group.matchups[i].map((opponent, j) => (
                             <TableCell key={j} className="border-r print:border-black print:text-black text-center p-0 relative">
                               <div className="absolute inset-0 flex flex-col items-center justify-between p-1">
-                                <span className="text-[10px] text-muted-foreground print:text-gray-500 uppercase leading-none">
-                                  {opponent === "BYE" ? "" : `vs ${opponent}`}
+                                <span className="text-[10px] text-muted-foreground print:text-gray-600 uppercase leading-none">
+                                  {opponent === "BYE" ? "" : opponent === "-" ? "" : `vs ${opponent}`}
                                 </span>
                                 {opponent === "BYE" && (
                                   <span className="font-bold text-muted-foreground print:text-black my-auto">BYE</span>

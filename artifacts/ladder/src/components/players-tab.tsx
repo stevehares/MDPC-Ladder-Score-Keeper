@@ -26,7 +26,21 @@ export default function PlayersTab() {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
 
-  const handleUpdateEmail = (id: number, email: string) => {
+  const handleUpdateName = (id: number, name: string, original: string) => {
+    if (!name.trim() || name === original) return;
+    updatePlayer.mutate(
+      { id, data: { name: name.trim() } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListPlayersQueryKey() });
+          toast({ title: "Name updated" });
+        }
+      }
+    );
+  };
+
+  const handleUpdateEmail = (id: number, email: string, original: string) => {
+    if (email === original) return;
     updatePlayer.mutate(
       { id, data: { email } },
       {
@@ -57,7 +71,7 @@ export default function PlayersTab() {
     if (!newName.trim()) return;
     
     createPlayer.mutate(
-      { data: { name: newName, email: newEmail } },
+      { data: { name: newName.trim(), email: newEmail || undefined } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListPlayersQueryKey() });
@@ -72,38 +86,78 @@ export default function PlayersTab() {
   if (isLoading) return <div>Loading players...</div>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Add New Player</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleAddPlayer} className="flex gap-4 items-end">
+            <div className="space-y-1.5 flex-1 max-w-xs">
+              <label className="text-sm font-medium text-muted-foreground">Name</label>
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="John Doe"
+                required
+                data-testid="input-new-name"
+              />
+            </div>
+            <div className="space-y-1.5 flex-1 max-w-xs">
+              <label className="text-sm font-medium text-muted-foreground">Email (Optional)</label>
+              <Input
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="john@example.com"
+                type="email"
+                data-testid="input-new-email"
+              />
+            </div>
+            <Button type="submit" disabled={createPlayer.isPending} data-testid="button-add-player">
+              {createPlayer.isPending ? "Adding..." : "Add Player"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
       <div className="border rounded-md bg-card">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[300px]">Name</TableHead>
+              <TableHead className="w-[260px]">Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="w-[80px] text-right">Actions</TableHead>
+              <TableHead className="w-[60px] text-right">Del</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {players?.map((player) => (
-              <TableRow key={player.id}>
-                <TableCell className="font-medium">{player.name}</TableCell>
+              <TableRow key={player.id} data-testid={`row-player-${player.id}`}>
                 <TableCell>
                   <Input
+                    key={`name-${player.id}-${player.name}`}
+                    defaultValue={player.name}
+                    onBlur={(e) => handleUpdateName(player.id, e.target.value, player.name)}
+                    className="h-8 font-medium"
+                    data-testid={`input-name-${player.id}`}
+                  />
+                </TableCell>
+                <TableCell>
+                  <Input
+                    key={`email-${player.id}-${player.email}`}
                     defaultValue={player.email || ""}
-                    onBlur={(e) => {
-                      if (e.target.value !== (player.email || "")) {
-                        handleUpdateEmail(player.id, e.target.value);
-                      }
-                    }}
+                    onBlur={(e) => handleUpdateEmail(player.id, e.target.value, player.email || "")}
                     placeholder="No email"
-                    className="max-w-md h-8"
+                    className="h-8"
+                    data-testid={`input-email-${player.id}`}
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
                     onClick={() => handleDelete(player.id, player.name)}
+                    data-testid={`button-delete-${player.id}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -113,44 +167,13 @@ export default function PlayersTab() {
             {players?.length === 0 && (
               <TableRow>
                 <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                  No players found. Add one below.
+                  No players yet. Add one above.
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Add New Player</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleAddPlayer} className="flex gap-4 items-end">
-            <div className="space-y-1.5 flex-1 max-w-xs">
-              <label className="text-sm font-medium text-muted-foreground">Name</label>
-              <Input 
-                value={newName} 
-                onChange={(e) => setNewName(e.target.value)} 
-                placeholder="John Doe" 
-                required 
-              />
-            </div>
-            <div className="space-y-1.5 flex-1 max-w-xs">
-              <label className="text-sm font-medium text-muted-foreground">Email (Optional)</label>
-              <Input 
-                value={newEmail} 
-                onChange={(e) => setNewEmail(e.target.value)} 
-                placeholder="john@example.com" 
-                type="email"
-              />
-            </div>
-            <Button type="submit" disabled={createPlayer.isPending}>
-              {createPlayer.isPending ? "Adding..." : "Add Player"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
     </div>
   );
 }

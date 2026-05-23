@@ -138,30 +138,30 @@ router.get("/games/sheets", async (_req, res): Promise<void> => {
 });
 
 function makeGroups(total: number): number[] {
-  const groups: number[] = [];
-  let remaining = total;
+  if (total <= 0) return [];
+  if (total < 4) return [total];
 
-  while (remaining > 0) {
-    if (remaining === 1) {
-      if (groups.length > 0) {
-        groups[groups.length - 1]++;
-      } else {
-        groups.push(1);
-      }
-      remaining = 0;
-    } else if (remaining <= 5) {
-      groups.push(remaining);
-      remaining = 0;
-    } else if (remaining === 6) {
-      groups.push(3);
-      groups.push(3);
-      remaining = 0;
-    } else {
-      groups.push(5);
-      remaining -= 5;
+  // Find non-negative integers a, b where 4a + 5b = total
+  for (let b = Math.floor(total / 5); b >= 0; b--) {
+    const rem = total - b * 5;
+    if (rem >= 0 && rem % 4 === 0) {
+      const a = rem / 4;
+      const groups: number[] = [];
+      for (let i = 0; i < a; i++) groups.push(4);
+      for (let i = 0; i < b; i++) groups.push(5);
+      return groups;
     }
   }
 
+  // Fallback for totals that can't be split exactly (e.g. 6, 7, 11):
+  // Fill groups of 5 and absorb any small remainder into the last group
+  const groups: number[] = [];
+  let rem = total;
+  while (rem > 5) { groups.push(5); rem -= 5; }
+  if (rem > 0) {
+    if (groups.length > 0) groups[groups.length - 1] += rem;
+    else groups.push(rem);
+  }
   return groups;
 }
 

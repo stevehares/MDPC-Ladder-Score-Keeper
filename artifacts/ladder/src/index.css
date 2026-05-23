@@ -108,26 +108,59 @@
 }
 
 @media print {
+  @page {
+    size: portrait;
+    margin: 1.2cm;
+  }
+
   body {
     background: white;
+    font-size: 10pt;
   }
+
   .no-print {
     display: none !important;
   }
+
   .print-only {
     display: block !important;
   }
-  .game-sheet {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
+
   .game-sheet-container {
     display: none;
   }
+
   .game-sheet-container.is-printing {
     display: block;
+    page-break-after: always;
+    break-after: page;
   }
-  .game-sheet-container.print-all {
-    display: block;
+
+  .game-sheet {
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Compact but readable row height for score entry */
+  .print-row-tall td {
+    height: 1.1in;
+    vertical-align: top;
+    padding-top: 4pt;
+  }
+
+  /* Scale down table text slightly to fit all columns */
+  .game-sheet table {
+    font-size: 9.5pt;
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .game-sheet th {
+    font-size: 8.5pt;
+    padding: 4pt 4pt;
+  }
+
+  .game-sheet td {
+    padding: 4pt 4pt;
   }
 }
