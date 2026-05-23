@@ -15,12 +15,44 @@ export default function RankingsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const buildMailto = (updatedRankings: typeof rankings) => {
+    if (!updatedRankings) return;
+
+    const recipients = updatedRankings
+      .filter((p) => p.email)
+      .map((p) => p.email as string)
+      .join(",");
+
+    const subject = encodeURIComponent("MDPC Ladder League — Updated Rankings");
+
+    const lines: string[] = [
+      "MDPC Ladder League — Current Rankings",
+      "======================================",
+      "",
+    ];
+
+    updatedRankings.forEach((p) => {
+      const avg = p.averageScore != null ? p.averageScore.toFixed(2) : "n/a";
+      const prev = p.previousRank != null ? `  (was #${p.previousRank})` : "";
+      lines.push(`#${p.rank}  ${p.name}  —  avg ${avg}${prev}`);
+    });
+
+    lines.push("");
+    lines.push("Good luck this week!");
+
+    const body = encodeURIComponent(lines.join("\n"));
+
+    window.location.href = `mailto:${recipients}?subject=${subject}&body=${body}`;
+  };
+
   const handlePublish = () => {
-    if (window.confirm("Publish rankings? This will recalculate ranks based on average scores and send emails.")) {
+    if (window.confirm("Publish rankings? This will recalculate ranks based on average scores, then open your email app with the new standings.")) {
       publishRankings.mutate(undefined, {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListRankingsQueryKey() });
-          toast({ title: "Rankings published successfully" });
+          queryClient.invalidateQueries({ queryKey: getListRankingsQueryKey() }).then(() => {
+            buildMailto(rankings);
+            toast({ title: "Rankings published — your email app should open shortly" });
+          });
         }
       });
     }
