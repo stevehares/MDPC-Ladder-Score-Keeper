@@ -1,20 +1,22 @@
-# [Project name]
+# MDPC Ladder League
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A weekly ladder league management portal for a private club — handles player rosters, weekly scores, rankings, game sheet generation, and admin tools.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/ladder run dev` — run the frontend (port 19455)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL` — Postgres connection string, `SESSION_SECRET` — session signing secret
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
+- Frontend: React + Vite + shadcn/ui + TanStack Query
+- API: Express 5 + express-session + bcryptjs
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
@@ -22,24 +24,37 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — single source of truth for all API contracts
+- `lib/db/src/schema/` — DB schema (users, players, weekly_scores, game_sessions, game_session_players)
+- `artifacts/api-server/src/routes/` — Express route handlers (auth, players, scores, rankings, games)
+- `artifacts/api-server/src/lib/seed.ts` — seeds the MDPC-Ladder-Admin account on startup
+- `artifacts/ladder/src/` — React frontend (pages, components, auth context)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Sessions use PostgreSQL via `connect-pg-simple` — sessions survive server restarts
+- Scores stored as 10 explicit columns (week1..week10) per player for simplicity; sliding window logic lives in the POST /scores/submit route
+- Rankings are stored as `rank` + `previousRank` on the players table; the publish endpoint recalculates and writes both, capped at 20% movement
+- Game group formation: fills groups of 5 first, then handles remainders; groups of 4 go to 15 pts, 5 go to 11 pts
+- BYE assignment in 5-player groups: each player sits out one match against their rank-mirror opponent
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Login**: Username/password auth. Pre-seeded admin: `MDPC-Ladder-Admin` / `MDPC4me!`
+- **Players tab**: Alphabetical roster with email editing and deletion; add new players
+- **Rankings tab**: Rank-ordered list with average score, previous rank, and up/down movement arrows sized by magnitude; Publish Rankings button recalculates and emails
+- **Games tab**: Check who's playing this week, generate groups of 4 or 5, print individual or all game sheets
+- **Scores tab**: Enter that week's scores per player; Submit adds to first empty week slot; if full, week 1 drops and scores slide
+- **Admin tab**: Editable grid of all 10 weeks of scores for all players
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Login: `MDPC-Ladder-Admin` / `MDPC4me!`
+- No emojis in the UI
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- After any OpenAPI spec change, re-run codegen before using updated types
+- The session table (`session`) is auto-created by `connect-pg-simple` on first server start
+- Rankings movement is capped at 20% of total players per publish cycle (server-enforced)
+- 5-player game groups show "BYE" where a player doesn't compete; 4-player groups have no BYEs

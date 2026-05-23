@@ -1,0 +1,216 @@
+import { useState, useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { 
+  useGetGameSession, 
+  useUpdateGameSession, 
+  useGetGameSheets,
+  useListPlayers,
+  getGetGameSessionQueryKey,
+  getGetGameSheetsQueryKey
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+
+export default function GamesTab() {
+  const { data: session, isLoading: sessionLoading } = useGetGameSession();
+  const { data: sheets, isLoading: sheetsLoading } = useGetGameSheets();
+  const { data: allPlayers } = useListPlayers();
+  
+  const updateSession = useUpdateGameSession();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [players, setPlayers] = useState<any[]>([]);
+  const [printingGroupId, setPrintingGroupId] = useState<number | null>(null);
+  const [printAll, setPrintAll] = useState(false);
+
+  useEffect(() => {
+    if (session) {
+      setPlayers(session.players.map(p => ({ ...p })));
+    }
+  }, [session]);
+
+  const playerMap = useMemo(() => {
+    const map = new Map<number, string>();
+    if (allPlayers) {
+      allPlayers.forEach(p => map.set(p.id, p.name));
+    }
+    return map;
+  }, [allPlayers]);
+
+  const handleGenerate = () => {
+    updateSession.mutate(
+      { data: { players } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetGameSheetsQueryKey() });
+          toast({ title: "Games generated successfully" });
+        }
+      }
+    );
+  };
+
+  const handlePrint = (groupId: number | null) => {
+    if (groupId === null) {
+      setPrintAll(true);
+      setPrintingGroupId(null);
+    } else {
+      setPrintAll(false);
+      setPrintingGroupId(groupId);
+    }
+    setTimeout(() => {
+      window.print();
+      setPrintAll(false);
+      setPrintingGroupId(null);
+    }, 100);
+  };
+
+  if (sessionLoading || sheetsLoading) return <div>Loading games...</div>;
+
+  return (
+    <div className="space-y-8">
+      <div className="no-print space-y-4">
+        <div className="flex justify-between items-center">
+          <h2 className="text-xl font-bold">This Week's Players</h2>
+          <Button onClick={handleGenerate} disabled={updateSession.isPending}>
+            {updateSession.isPending ? "Generating..." : "Generate Games"}
+          </Button>
+        </div>
+
+        <div className="border rounded-md bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16 text-center">Playing</TableHead>
+                <TableHead className="w-[300px]">Player</TableHead>
+                <TableHead>Out Reason</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {players.map((p, idx) => {
+                const playerName = playerMap.get(p.playerId) || "Player " + p.playerId;
+                return (
+                  <TableRow key={p.playerId}>
+                    <TableCell className="text-center">
+                      <Checkbox 
+                        checked={p.isPlaying}
+                        onCheckedChange={(c) => {
+                          const newPlayers = [...players];
+                          newPlayers[idx].isPlaying = !!c;
+                          setPlayers(newPlayers);
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium">{playerName}</TableCell>
+                    <TableCell>
+                      <Input 
+                        value={p.outReason || ""}
+                        onChange={(e) => {
+                          const newPlayers = [...players];
+                          newPlayers[idx].outReason = e.target.value;
+                          setPlayers(newPlayers);
+                        }}
+                        disabled={p.isPlaying}
+                        placeholder={p.isPlaying ? "" : "Reason (e.g. Vacation)"}
+                        className="max-w-md h-8"
+                      />
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <div className="space-y-6">
+        <div className="flex justify-between items-center no-print">
+          <h2 className="text-xl font-bold">Generated Game Sheets</h2>
+          {sheets && sheets.length > 0 && (
+            <Button variant="outline" onClick={() => handlePrint(null)}>
+              Print All Sheets
+            </Button>
+          )}
+        </div>
+
+        {sheets?.map((group) => {
+          const isPrintingThis = printAll || printingGroupId === group.groupNumber;
+          return (
+            <div 
+              key={group.groupNumber} 
+              className={`game-sheet-container ${isPrintingThis ? 'is-printing' : ''}`}
+            >
+              <Card className="game-sheet mb-6">
+                <CardHeader className="flex flex-row items-center justify-between no-print">
+                  <CardTitle>Group {group.groupNumber} ({group.size} Players - Play to {group.pointsToWin})</CardTitle>
+                  <Button variant="secondary" size="sm" onClick={() => handlePrint(group.groupNumber)}>
+                    Print
+                  </Button>
+                </CardHeader>
+                <CardContent className="print:pt-6">
+                  <div className="hidden print:block mb-4 text-center">
+                    <h2 className="text-2xl font-bold border-b pb-2">MDPC Ladder - Group {group.groupNumber}</h2>
+                    <p className="text-muted-foreground mt-1">Play to {group.pointsToWin} points</p>
+                  </div>
+                  <Table className="border print:border-black">
+                    <TableHeader>
+                      <TableRow className="print:border-black">
+                        <TableHead className="w-[200px] border-r print:border-black print:text-black">Player</TableHead>
+                        <TableHead className="w-16 border-r print:border-black print:text-black text-center">Drop</TableHead>
+                        {Array.from({ length: group.size - 1 }).map((_, i) => (
+                          <TableHead key={i} className="border-r print:border-black print:text-black text-center">Match {i + 1}</TableHead>
+                        ))}
+                        <TableHead className="w-20 border-r print:border-black print:text-black text-center">Total</TableHead>
+                        {group.size === 5 && (
+                          <TableHead className="w-20 print:border-black print:text-black text-center">Total+1</TableHead>
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {group.players.map((p, i) => (
+                        <TableRow key={p.playerId} className="print:border-black h-16">
+                          <TableCell className="font-bold border-r print:border-black print:text-black">
+                            {p.rank}. {p.name}
+                          </TableCell>
+                          <TableCell className="border-r print:border-black print:text-black text-center font-mono">
+                            {p.dropScore != null ? p.dropScore : ""}
+                          </TableCell>
+                          {group.matchups[i].map((opponent, j) => (
+                            <TableCell key={j} className="border-r print:border-black print:text-black text-center p-0 relative">
+                              <div className="absolute inset-0 flex flex-col items-center justify-between p-1">
+                                <span className="text-[10px] text-muted-foreground print:text-gray-500 uppercase leading-none">
+                                  {opponent === "BYE" ? "" : `vs ${opponent}`}
+                                </span>
+                                {opponent === "BYE" && (
+                                  <span className="font-bold text-muted-foreground print:text-black my-auto">BYE</span>
+                                )}
+                              </div>
+                            </TableCell>
+                          ))}
+                          <TableCell className="border-r print:border-black print:text-black"></TableCell>
+                          {group.size === 5 && (
+                            <TableCell className="print:border-black print:text-black"></TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })}
+        {sheets?.length === 0 && (
+          <div className="text-center text-muted-foreground py-12 border border-dashed rounded-md bg-card no-print">
+            No game sheets generated for this week.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

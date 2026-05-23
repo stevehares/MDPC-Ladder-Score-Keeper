@@ -1,22 +1,30 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: MDPC Ladder League API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: players
+    description: Player management
+  - name: scores
+    description: Score management
+  - name: rankings
+    description: Rankings operations
+  - name: games
+    description: Game session management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,289 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      summary: Change password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordInput"
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /players:
+    get:
+      operationId: listPlayers
+      tags: [players]
+      summary: List all players sorted alphabetically
+      responses:
+        "200":
+          description: List of players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+    post:
+      operationId: createPlayer
+      tags: [players]
+      summary: Add a new player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerInput"
+      responses:
+        "201":
+          description: Created player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+
+  /players/{id}:
+    patch:
+      operationId: updatePlayer
+      tags: [players]
+      summary: Update player email
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerUpdate"
+      responses:
+        "200":
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+    delete:
+      operationId: deletePlayer
+      tags: [players]
+      summary: Delete a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /scores:
+    get:
+      operationId: listScores
+      tags: [scores]
+      summary: Get all players with their 10-week scores sorted by rank
+      responses:
+        "200":
+          description: Players with scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerWithScores"
+
+  /scores/submit:
+    post:
+      operationId: submitWeekScores
+      tags: [scores]
+      summary: Submit scores for players who played this week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreSubmission"
+      responses:
+        "200":
+          description: Scores submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /scores/admin:
+    put:
+      operationId: adminUpdateScores
+      tags: [scores]
+      summary: Admin overwrite all scores for all players
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminScoreUpdate"
+      responses:
+        "200":
+          description: Scores updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /rankings:
+    get:
+      operationId: listRankings
+      tags: [rankings]
+      summary: Get current rankings with movement indicators
+      responses:
+        "200":
+          description: Rankings list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RankedPlayer"
+
+  /rankings/publish:
+    post:
+      operationId: publishRankings
+      tags: [rankings]
+      summary: Recalculate rankings and send email to all players
+      responses:
+        "200":
+          description: Rankings published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /games/session:
+    get:
+      operationId: getGameSession
+      tags: [games]
+      summary: Get current game session with who is playing this week
+      responses:
+        "200":
+          description: Game session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+    put:
+      operationId: updateGameSession
+      tags: [games]
+      summary: Update who is playing this week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameSessionInput"
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+
+  /games/sheets:
+    get:
+      operationId: getGameSheets
+      tags: [games]
+      summary: Generate game sheets based on current session players
+      responses:
+        "200":
+          description: Generated game groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameGroup"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +325,278 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+      required:
+        - id
+        - username
+
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required:
+        - username
+        - password
+
+    ChangePasswordInput:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+      required:
+        - currentPassword
+        - newPassword
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        rank:
+          type: integer
+        previousRank:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - rank
+        - createdAt
+
+    PlayerInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+      required:
+        - name
+
+    PlayerUpdate:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+
+    PlayerWithScores:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        rank:
+          type: integer
+        scores:
+          type: array
+          items:
+            type: ["integer", "null"]
+          description: Array of 10 weekly scores, null means no score for that week
+        gamesPlayed:
+          type: integer
+        averageScore:
+          type: ["number", "null"]
+      required:
+        - id
+        - name
+        - rank
+        - scores
+        - gamesPlayed
+
+    ScoreEntry:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        score:
+          type: integer
+      required:
+        - playerId
+        - score
+
+    ScoreSubmission:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreEntry"
+      required:
+        - entries
+
+    AdminPlayerScores:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        scores:
+          type: array
+          items:
+            type: ["integer", "null"]
+          description: Array of exactly 10 scores (null for empty weeks)
+      required:
+        - playerId
+        - scores
+
+    AdminScoreUpdate:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminPlayerScores"
+      required:
+        - players
+
+    RankedPlayer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        rank:
+          type: integer
+        previousRank:
+          type: ["integer", "null"]
+        rankChange:
+          type: ["integer", "null"]
+          description: Positive means moved up, negative means dropped
+        averageScore:
+          type: ["number", "null"]
+        gamesPlayed:
+          type: integer
+      required:
+        - id
+        - name
+        - rank
+        - gamesPlayed
+
+    GameSessionPlayer:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        isPlaying:
+          type: boolean
+        outReason:
+          type: ["string", "null"]
+      required:
+        - playerId
+        - isPlaying
+
+    GameSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        weekLabel:
+          type: string
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameSessionPlayer"
+      required:
+        - id
+        - weekLabel
+        - players
+
+    GameSessionInput:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameSessionPlayer"
+      required:
+        - players
+
+    GameGroupPlayer:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        name:
+          type: string
+        rank:
+          type: integer
+        dropScore:
+          type: ["integer", "null"]
+          description: Week 1 score shown only if player has all 10 weeks filled
+        scores:
+          type: array
+          items:
+            type: ["integer", "null"]
+      required:
+        - playerId
+        - name
+        - rank
+        - scores
+
+    GameGroup:
+      type: object
+      properties:
+        groupNumber:
+          type: integer
+        size:
+          type: integer
+          description: 4 or 5 players
+        pointsToWin:
+          type: integer
+          description: 15 for 4-player groups, 11 for 5-player groups
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameGroupPlayer"
+        matchups:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+          description: Matrix of matchup labels (player names or BYE)
+      required:
+        - groupNumber
+        - size
+        - pointsToWin
+        - players
+        - matchups

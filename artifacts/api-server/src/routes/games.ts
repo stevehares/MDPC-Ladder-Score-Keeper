@@ -1,0 +1,204 @@
+import { Router, type IRouter } from "express";
+import { db, playersTable, weeklyScoresTable, gameSessionsTable, gameSessionPlayersTable } from "@workspace/db";
+import { eq, asc } from "drizzle-orm";
+import { UpdateGameSessionBody } from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+async function getOrCreateCurrentSession() {
+  const sessions = await db.select().from(gameSessionsTable).orderBy(asc(gameSessionsTable.id));
+  if (sessions.length > 0) return sessions[sessions.length - 1];
+
+  const now = new Date();
+  const weekLabel = `Week of ${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+  const [session] = await db.insert(gameSessionsTable).values({ weekLabel }).returning();
+  return session;
+}
+
+router.get("/games/session", async (req, res): Promise<void> => {
+  const session = await getOrCreateCurrentSession();
+  const players = await db.select().from(playersTable).orderBy(asc(playersTable.rank));
+  const sessionPlayers = await db.select().from(gameSessionPlayersTable).where(eq(gameSessionPlayersTable.sessionId, session.id));
+
+  const spMap = new Map(sessionPlayers.map(sp => [sp.playerId, sp]));
+
+  const playerList = players.map(p => {
+    const sp = spMap.get(p.id);
+    return {
+      playerId: p.id,
+      isPlaying: sp ? sp.isPlaying : false,
+      outReason: sp?.outReason ?? null,
+    };
+  });
+
+  res.json({
+    id: session.id,
+    weekLabel: session.weekLabel,
+    players: playerList,
+  });
+});
+
+router.put("/games/session", async (req, res): Promise<void> => {
+  const parsed = UpdateGameSessionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const session = await getOrCreateCurrentSession();
+
+  await db.delete(gameSessionPlayersTable).where(eq(gameSessionPlayersTable.sessionId, session.id));
+
+  for (const player of parsed.data.players) {
+    await db.insert(gameSessionPlayersTable).values({
+      sessionId: session.id,
+      playerId: player.playerId,
+      isPlaying: player.isPlaying,
+      outReason: player.outReason ?? null,
+    });
+  }
+
+  const players = await db.select().from(playersTable).orderBy(asc(playersTable.rank));
+  const sessionPlayers = await db.select().from(gameSessionPlayersTable).where(eq(gameSessionPlayersTable.sessionId, session.id));
+  const spMap = new Map(sessionPlayers.map(sp => [sp.playerId, sp]));
+
+  const playerList = players.map(p => {
+    const sp = spMap.get(p.id);
+    return {
+      playerId: p.id,
+      isPlaying: sp ? sp.isPlaying : false,
+      outReason: sp?.outReason ?? null,
+    };
+  });
+
+  res.json({ id: session.id, weekLabel: session.weekLabel, players: playerList });
+});
+
+router.get("/games/sheets", async (_req, res): Promise<void> => {
+  const session = await getOrCreateCurrentSession();
+  const sessionPlayers = await db.select().from(gameSessionPlayersTable)
+    .where(eq(gameSessionPlayersTable.sessionId, session.id));
+
+  const playingIds = new Set(sessionPlayers.filter(sp => sp.isPlaying).map(sp => sp.playerId));
+
+  const allPlayers = await db.select().from(playersTable).orderBy(asc(playersTable.rank));
+  const playingPlayers = allPlayers.filter(p => playingIds.has(p.id));
+
+  const allScores = await db.select().from(weeklyScoresTable);
+  const scoresByPlayerId = new Map(allScores.map(s => [s.playerId, s]));
+
+  const groups: unknown[] = [];
+  const count = playingPlayers.length;
+  if (count === 0) {
+    res.json(groups);
+    return;
+  }
+
+  const groupAssignments = makeGroups(count);
+  let playerIdx = 0;
+
+  for (let g = 0; g < groupAssignments.length; g++) {
+    const size = groupAssignments[g];
+    const groupPlayers = playingPlayers.slice(playerIdx, playerIdx + size);
+    playerIdx += size;
+
+    const pointsToWin = size === 4 ? 15 : 11;
+
+    const gpWithScores = groupPlayers.map(p => {
+      const scoreRow = scoresByPlayerId.get(p.id);
+      const scores: (number | null)[] = scoreRow
+        ? [scoreRow.week1, scoreRow.week2, scoreRow.week3, scoreRow.week4, scoreRow.week5,
+           scoreRow.week6, scoreRow.week7, scoreRow.week8, scoreRow.week9, scoreRow.week10]
+        : Array(10).fill(null);
+
+      const allFilled = scores.every(s => s !== null);
+      const dropScore = allFilled ? scores[0] : null;
+
+      return {
+        playerId: p.id,
+        name: p.name,
+        rank: p.rank,
+        dropScore,
+        scores,
+      };
+    });
+
+    const matchups = buildMatchupMatrix(gpWithScores);
+
+    groups.push({
+      groupNumber: g + 1,
+      size,
+      pointsToWin,
+      players: gpWithScores,
+      matchups,
+    });
+  }
+
+  res.json(groups);
+});
+
+function makeGroups(total: number): number[] {
+  const groups: number[] = [];
+  let remaining = total;
+
+  while (remaining > 0) {
+    if (remaining === 1) {
+      if (groups.length > 0) {
+        groups[groups.length - 1]++;
+      } else {
+        groups.push(1);
+      }
+      remaining = 0;
+    } else if (remaining <= 5) {
+      groups.push(remaining);
+      remaining = 0;
+    } else if (remaining === 6) {
+      groups.push(3);
+      groups.push(3);
+      remaining = 0;
+    } else {
+      groups.push(5);
+      remaining -= 5;
+    }
+  }
+
+  return groups;
+}
+
+function buildMatchupMatrix(players: { name: string }[]): string[][] {
+  const n = players.length;
+  const matrix: string[][] = [];
+
+  for (let i = 0; i < n; i++) {
+    const row: string[] = [];
+    for (let j = 0; j < n; j++) {
+      if (i === j) {
+        row.push("-");
+      } else {
+        row.push(players[j].name);
+      }
+    }
+    matrix.push(row);
+  }
+
+  if (n === 5) {
+    for (let i = 0; i < n; i++) {
+      matrix[i][i] = "BYE";
+    }
+    matrix[0][0] = "-";
+    matrix[1][1] = "-";
+    matrix[2][2] = "-";
+    matrix[3][3] = "-";
+    matrix[4][4] = "-";
+
+    const byeMap: Record<number, number> = { 0: 4, 1: 3, 2: 2, 3: 1, 4: 0 };
+    for (let i = 0; i < n; i++) {
+      const byeOpponent = byeMap[i];
+      matrix[i][byeOpponent] = "BYE";
+    }
+  }
+
+  return matrix;
+}
+
+export default router;

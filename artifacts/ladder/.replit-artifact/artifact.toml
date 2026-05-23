@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "MDPC Ladder League"
+version = "1.0.0"
+id = "artifacts/ladder"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19455
+
+[services.development]
+run = "pnpm --filter @workspace/ladder run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ladder", "run", "build" ]
+publicDir = "artifacts/ladder/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19455"
+BASE_PATH = "/"
