@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useListRankings, 
@@ -7,13 +8,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { ArrowUp, ArrowDown, Minus, Copy } from "lucide-react";
 
 export default function RankingsTab() {
   const { data: rankings, isLoading } = useListRankings();
   const publishRankings = usePublishRankings();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  // Sort highest average score first; players with no score go to the bottom
+  const sorted = useMemo(() => {
+    if (!rankings) return [];
+    return [...rankings].sort((a, b) => {
+      if (a.averageScore == null && b.averageScore == null) return 0;
+      if (a.averageScore == null) return 1;
+      if (b.averageScore == null) return -1;
+      return b.averageScore - a.averageScore;
+    });
+  }, [rankings]);
 
   const buildMailto = (updatedRankings: typeof rankings) => {
     if (!updatedRankings) return;
@@ -24,6 +36,20 @@ export default function RankingsTab() {
       .join(",");
 
     const subject = encodeURIComponent("MDPC Ladder League — Updated Rankings");
+    const lines = buildRankingLines(updatedRankings);
+    const body = encodeURIComponent(lines.join("\n"));
+
+    window.location.href = `mailto:${recipients}?subject=${subject}&body=${body}`;
+  };
+
+  const buildRankingLines = (data: typeof rankings): string[] => {
+    if (!data) return [];
+    const display = [...data].sort((a, b) => {
+      if (a.averageScore == null && b.averageScore == null) return 0;
+      if (a.averageScore == null) return 1;
+      if (b.averageScore == null) return -1;
+      return b.averageScore - a.averageScore;
+    });
 
     const lines: string[] = [
       "MDPC Ladder League — Current Rankings",
@@ -31,18 +57,26 @@ export default function RankingsTab() {
       "",
     ];
 
-    updatedRankings.forEach((p) => {
+    display.forEach((p, i) => {
+      const pos = i + 1;
       const avg = p.averageScore != null ? p.averageScore.toFixed(2) : "n/a";
-      const prev = p.previousRank != null ? `  (was #${p.previousRank})` : "";
-      lines.push(`#${p.rank}  ${p.name}  —  avg ${avg}${prev}`);
+      const prev = p.previousRank != null ? `  (prev rank #${p.previousRank})` : "";
+      lines.push(`#${pos}  ${p.name}  —  avg ${avg}${prev}`);
     });
 
     lines.push("");
     lines.push("Good luck this week!");
+    return lines;
+  };
 
-    const body = encodeURIComponent(lines.join("\n"));
-
-    window.location.href = `mailto:${recipients}?subject=${subject}&body=${body}`;
+  const handleCopy = () => {
+    if (!rankings) return;
+    const text = buildRankingLines(rankings).join("\n");
+    navigator.clipboard.writeText(text).then(() => {
+      toast({ title: "Rankings copied to clipboard" });
+    }).catch(() => {
+      toast({ title: "Copy failed", description: "Your browser may not support clipboard access.", variant: "destructive" });
+    });
   };
 
   const handlePublish = () => {
@@ -64,16 +98,22 @@ export default function RankingsTab() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold">Current Rankings</h2>
-        <Button onClick={handlePublish} disabled={publishRankings.isPending}>
-          {publishRankings.isPending ? "Publishing..." : "Publish Rankings"}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleCopy} disabled={!rankings || rankings.length === 0}>
+            <Copy className="h-4 w-4 mr-2" />
+            Copy to Clipboard
+          </Button>
+          <Button onClick={handlePublish} disabled={publishRankings.isPending}>
+            {publishRankings.isPending ? "Publishing..." : "Publish Rankings"}
+          </Button>
+        </div>
       </div>
 
       <div className="border rounded-md bg-card">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16 text-center">Rank</TableHead>
+              <TableHead className="w-12 text-center">#</TableHead>
               <TableHead className="w-16 text-center">Change</TableHead>
               <TableHead>Player</TableHead>
               <TableHead className="text-right">Games</TableHead>
@@ -81,15 +121,15 @@ export default function RankingsTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rankings?.map((player) => {
+            {sorted.map((player, i) => {
               const change = player.rankChange || 0;
               const absChange = Math.abs(change);
               const isUp = change > 0;
               const isDown = change < 0;
-              
+
               return (
                 <TableRow key={player.id}>
-                  <TableCell className="text-center font-bold">{player.rank}</TableCell>
+                  <TableCell className="text-center font-bold text-muted-foreground">{i + 1}</TableCell>
                   <TableCell className="text-center">
                     <div className="flex items-center justify-center">
                       {isUp ? (
@@ -115,7 +155,7 @@ export default function RankingsTab() {
                 </TableRow>
               );
             })}
-            {rankings?.length === 0 && (
+            {sorted.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                   No rankings available.
