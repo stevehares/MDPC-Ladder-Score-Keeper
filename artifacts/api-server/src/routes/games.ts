@@ -178,8 +178,9 @@ function buildDoubles4(players: { name: string }[]): string[][] {
   const matrix: string[][] = Array.from({ length: 4 }, () => Array(3).fill(""));
   for (let r = 0; r < 3; r++) {
     for (const [a, b] of schedule[r]) {
-      matrix[a][r] = `w/ ${players[b].name}`;
-      matrix[b][r] = `w/ ${players[a].name}`;
+      const pair = `${players[a].name} & ${players[b].name}`;
+      matrix[a][r] = pair;
+      matrix[b][r] = pair;
     }
   }
   return matrix;
@@ -201,8 +202,9 @@ function buildDoubles5(players: { name: string }[]): string[][] {
     const { teams, bye } = schedule[r];
     matrix[bye][r] = "BYE";
     for (const [a, b] of teams) {
-      matrix[a][r] = `w/ ${players[b].name}`;
-      matrix[b][r] = `w/ ${players[a].name}`;
+      const pair = `${players[a].name} & ${players[b].name}`;
+      matrix[a][r] = pair;
+      matrix[b][r] = pair;
     }
   }
   return matrix;

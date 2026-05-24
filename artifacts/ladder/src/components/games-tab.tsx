@@ -206,7 +206,9 @@ export default function GamesTab() {
                           </TableHead>
                         ))}
                         <TableHead className="w-16 border-r print:border-black print:text-black text-center">Total</TableHead>
-                        <TableHead className="w-16 print:border-black print:text-black text-center">Total+1</TableHead>
+                        {group.size === 5 && (
+                          <TableHead className="w-16 print:border-black print:text-black text-center">Total+1</TableHead>
+                        )}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -237,7 +239,9 @@ export default function GamesTab() {
                             );
                           })}
                           <TableCell className="border-r print:border-black print:text-black"></TableCell>
-                          <TableCell className="print:border-black print:text-black"></TableCell>
+                          {group.size === 5 && (
+                            <TableCell className="print:border-black print:text-black"></TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>
