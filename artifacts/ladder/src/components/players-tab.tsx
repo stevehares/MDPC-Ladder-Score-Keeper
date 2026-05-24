@@ -85,6 +85,14 @@ export default function PlayersTab() {
 
   if (isLoading) return <div>Loading players...</div>;
 
+  const sortedPlayers = [...(players ?? [])].sort((a, b) => {
+    const lastName = (name: string) => {
+      const parts = name.trim().split(/\s+/);
+      return parts[parts.length - 1].toLowerCase();
+    };
+    return lastName(a.name).localeCompare(lastName(b.name));
+  });
+
   return (
     <div className="space-y-6">
       <Card>
@@ -130,7 +138,7 @@ export default function PlayersTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {players?.map((player) => (
+            {sortedPlayers.map((player) => (
               <TableRow key={player.id} data-testid={`row-player-${player.id}`}>
                 <TableCell>
                   <Input
@@ -164,7 +172,7 @@ export default function PlayersTab() {
                 </TableCell>
               </TableRow>
             ))}
-            {players?.length === 0 && (
+            {sortedPlayers.length === 0 && (
               <TableRow>
                 <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
                   No players yet. Add one above.

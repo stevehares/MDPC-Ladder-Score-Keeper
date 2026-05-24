@@ -47,6 +47,8 @@ export default function ScoresTab() {
 
   if (isLoading) return <div>Loading players...</div>;
 
+  const sortedPlayers = [...(players ?? [])].sort((a, b) => a.rank - b.rank);
+
   return (
     <div className="space-y-6 flex flex-col h-[calc(100vh-200px)]">
       <div className="flex justify-between items-center flex-shrink-0">
@@ -69,7 +71,7 @@ export default function ScoresTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {players?.map((player) => (
+            {sortedPlayers.map((player) => (
               <TableRow key={player.id}>
                 <TableCell className="text-center font-bold">{player.rank}</TableCell>
                 <TableCell className="font-medium">{player.name}</TableCell>

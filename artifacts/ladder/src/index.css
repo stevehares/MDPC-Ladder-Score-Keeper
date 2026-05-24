@@ -1,4 +1,8 @@
 @import "tailwindcss";
+
+@media print {
+  @page { size: landscape; }
+}
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
