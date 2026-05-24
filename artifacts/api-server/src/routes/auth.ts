@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { LoginBody, ChangePasswordBody } from "@workspace/api-zod";
+import { LoginBody, ChangePasswordBody, ChangeUsernameBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -50,6 +50,37 @@ router.get("/auth/me", async (req, res): Promise<void> => {
   }
 
   res.json({ id: user.id, username: user.username });
+});
+
+router.post("/auth/change-username", async (req, res): Promise<void> => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+
+  const parsed = ChangeUsernameBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { currentPassword, newUsername } = parsed.data;
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.session.userId));
+  if (!user) {
+    res.status(401).json({ error: "User not found" });
+    return;
+  }
+
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) {
+    res.status(400).json({ error: "Current password is incorrect" });
+    return;
+  }
+
+  await db.update(usersTable).set({ username: newUsername }).where(eq(usersTable.id, user.id));
+
+  res.json({ id: user.id, username: newUsername });
 });
 
 router.post("/auth/change-password", async (req, res): Promise<void> => {

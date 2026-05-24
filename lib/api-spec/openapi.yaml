@@ -90,6 +90,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /auth/change-username:
+    post:
+      operationId: changeUsername
+      tags: [auth]
+      summary: Change username
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeUsernameInput"
+      responses:
+        "200":
+          description: Username changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /auth/change-password:
     post:
       operationId: changePassword
@@ -362,6 +387,17 @@ components:
       required:
         - username
         - password
+
+    ChangeUsernameInput:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newUsername:
+          type: string
+      required:
+        - currentPassword
+        - newUsername
 
     ChangePasswordInput:
       type: object

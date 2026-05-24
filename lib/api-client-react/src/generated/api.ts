@@ -24,6 +24,7 @@ import type {
   ApiError,
   AuthUser,
   ChangePasswordInput,
+  ChangeUsernameInput,
   GameGroup,
   GameSession,
   GameSessionInput,
@@ -344,6 +345,77 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getChangeUsernameUrl = () => {
+
+
+
+
+  return `/api/auth/change-username`
+}
+
+/**
+ * @summary Change username
+ */
+export const changeUsername = async (changeUsernameInput: ChangeUsernameInput, options?: RequestInit): Promise<AuthUser> => {
+
+  return customFetch<AuthUser>(getChangeUsernameUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      changeUsernameInput,)
+  }
+);}
+
+
+
+
+export const getChangeUsernameMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeUsername>>, TError,{data: BodyType<ChangeUsernameInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeUsername>>, TError,{data: BodyType<ChangeUsernameInput>}, TContext> => {
+
+const mutationKey = ['changeUsername'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeUsername>>, {data: BodyType<ChangeUsernameInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeUsername(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeUsernameMutationResult = NonNullable<Awaited<ReturnType<typeof changeUsername>>>
+    export type ChangeUsernameMutationBody = BodyType<ChangeUsernameInput>
+    export type ChangeUsernameMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Change username
+ */
+export const useChangeUsername = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeUsername>>, TError,{data: BodyType<ChangeUsernameInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeUsername>>,
+        TError,
+        {data: BodyType<ChangeUsernameInput>},
+        TContext
+      > => {
+      return useMutation(getChangeUsernameMutationOptions(options));
+    }
 
 export const getChangePasswordUrl = () => {
 

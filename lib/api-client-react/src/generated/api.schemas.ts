@@ -27,6 +27,11 @@ export interface LoginInput {
   password: string;
 }
 
+export interface ChangeUsernameInput {
+  currentPassword: string;
+  newUsername: string;
+}
+
 export interface ChangePasswordInput {
   currentPassword: string;
   newPassword: string;

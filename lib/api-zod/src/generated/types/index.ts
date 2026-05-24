@@ -11,6 +11,7 @@ export * from './adminScoreUpdate';
 export * from './apiError';
 export * from './authUser';
 export * from './changePasswordInput';
+export * from './changeUsernameInput';
 export * from './gameGroup';
 export * from './gameGroupPlayer';
 export * from './gameSession';

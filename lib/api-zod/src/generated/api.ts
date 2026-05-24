@@ -48,6 +48,20 @@ export const GetMeResponse = zod.object({
 
 
 /**
+ * @summary Change username
+ */
+export const ChangeUsernameBody = zod.object({
+  "currentPassword": zod.string(),
+  "newUsername": zod.string()
+})
+
+export const ChangeUsernameResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string()
+})
+
+
+/**
  * @summary Change password
  */
 export const ChangePasswordBody = zod.object({
