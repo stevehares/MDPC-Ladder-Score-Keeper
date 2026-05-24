@@ -167,9 +167,51 @@ function makeGroups(total: number): number[] {
   return groups;
 }
 
-// Returns an n×(n-1) matrix: each row lists the opponents for that player in order.
-// Every player faces every other player exactly once — no BYEs.
+// Doubles round-robin for 4 players — 3 rounds, each player partners with every other player once.
+// matrix[playerIdx][roundIdx] = "w/ [Partner]"
+function buildDoubles4(players: { name: string }[]): string[][] {
+  const schedule: [number, number][][] = [
+    [[0, 1], [2, 3]],
+    [[0, 2], [1, 3]],
+    [[0, 3], [1, 2]],
+  ];
+  const matrix: string[][] = Array.from({ length: 4 }, () => Array(3).fill(""));
+  for (let r = 0; r < 3; r++) {
+    for (const [a, b] of schedule[r]) {
+      matrix[a][r] = `w/ ${players[b].name}`;
+      matrix[b][r] = `w/ ${players[a].name}`;
+    }
+  }
+  return matrix;
+}
+
+// Doubles round-robin for 5 players — 5 rounds, one BYE per round.
+// Every pair of players is partners exactly once across the 5 rounds.
+// matrix[playerIdx][roundIdx] = "w/ [Partner]" | "BYE"
+function buildDoubles5(players: { name: string }[]): string[][] {
+  const schedule: { teams: [number, number][]; bye: number }[] = [
+    { teams: [[0, 1], [2, 3]], bye: 4 },
+    { teams: [[0, 2], [3, 4]], bye: 1 },
+    { teams: [[0, 3], [1, 4]], bye: 2 },
+    { teams: [[0, 4], [1, 2]], bye: 3 },
+    { teams: [[1, 3], [2, 4]], bye: 0 },
+  ];
+  const matrix: string[][] = Array.from({ length: 5 }, () => Array(5).fill(""));
+  for (let r = 0; r < 5; r++) {
+    const { teams, bye } = schedule[r];
+    matrix[bye][r] = "BYE";
+    for (const [a, b] of teams) {
+      matrix[a][r] = `w/ ${players[b].name}`;
+      matrix[b][r] = `w/ ${players[a].name}`;
+    }
+  }
+  return matrix;
+}
+
 function buildMatchupMatrix(players: { name: string }[]): string[][] {
+  if (players.length === 4) return buildDoubles4(players);
+  if (players.length === 5) return buildDoubles5(players);
+  // Fallback — shouldn't occur given makeGroups constraints
   return players.map((_, i) =>
     players.filter((_, j) => j !== i).map(p => p.name)
   );

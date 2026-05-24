@@ -171,8 +171,8 @@ export default function GamesTab() {
 
         {sheets?.map((group) => {
           const isPrintingThis = printAll || printingGroupId === group.groupNumber;
-          // Each player plays every other player: size-1 match columns
-          const matchCount = group.size - 1;
+          // Derive round count from actual matchup data (3 for groups of 4, 5 for groups of 5)
+          const roundCount = group.matchups[0]?.length ?? 0;
 
           return (
             <div
@@ -200,12 +200,13 @@ export default function GamesTab() {
                       <TableRow className="print:border-black">
                         <TableHead className="w-[180px] border-r print:border-black print:text-black">Player</TableHead>
                         <TableHead className="w-14 border-r print:border-black print:text-black text-center">Drop</TableHead>
-                        {Array.from({ length: matchCount }).map((_, i) => (
+                        {Array.from({ length: roundCount }).map((_, i) => (
                           <TableHead key={i} className="border-r print:border-black print:text-black text-center">
-                            Game {i + 1}
+                            Round {i + 1}
                           </TableHead>
                         ))}
-                        <TableHead className="w-16 print:border-black print:text-black text-center">Total</TableHead>
+                        <TableHead className="w-16 border-r print:border-black print:text-black text-center">Total</TableHead>
+                        <TableHead className="w-16 print:border-black print:text-black text-center">Total+1</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -217,15 +218,25 @@ export default function GamesTab() {
                           <TableCell className="border-r print:border-black print:text-black text-center font-mono">
                             {p.dropScore != null ? p.dropScore : ""}
                           </TableCell>
-                          {group.matchups[i].map((opponent, j) => (
-                            <TableCell key={j} className="border-r print:border-black print:text-black text-center p-0 relative">
-                              <div className="absolute inset-0 flex flex-col items-start justify-start p-1">
-                                <span className="text-[10px] text-muted-foreground print:text-gray-600 uppercase leading-none">
-                                  vs {opponent}
-                                </span>
-                              </div>
-                            </TableCell>
-                          ))}
+                          {group.matchups[i].map((cell, j) => {
+                            const isBye = cell === "BYE";
+                            return (
+                              <TableCell key={j} className="border-r print:border-black print:text-black p-0 relative">
+                                {isBye ? (
+                                  <div className="absolute inset-0 flex items-center justify-center">
+                                    <span className="font-bold text-muted-foreground print:text-gray-400">BYE</span>
+                                  </div>
+                                ) : (
+                                  <div className="absolute inset-0 flex flex-col items-start justify-start p-1">
+                                    <span className="text-[10px] text-muted-foreground print:text-gray-600 leading-none">
+                                      {cell}
+                                    </span>
+                                  </div>
+                                )}
+                              </TableCell>
+                            );
+                          })}
+                          <TableCell className="border-r print:border-black print:text-black"></TableCell>
                           <TableCell className="print:border-black print:text-black"></TableCell>
                         </TableRow>
                       ))}
