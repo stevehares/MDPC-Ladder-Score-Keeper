@@ -103,6 +103,7 @@ router.get("/games/sheets", async (_req, res): Promise<void> => {
     playerIdx += size;
 
     const pointsToWin = size === 4 ? 15 : 11;
+    const switchSidesAt = size === 4 ? 8 : 6;
 
     const gpWithScores = groupPlayers.map(p => {
       const scoreRow = scoresByPlayerId.get(p.id);
@@ -129,6 +130,7 @@ router.get("/games/sheets", async (_req, res): Promise<void> => {
       groupNumber: g + 1,
       size,
       pointsToWin,
+      switchSidesAt,
       players: gpWithScores,
       matchups,
     });
@@ -165,40 +167,12 @@ function makeGroups(total: number): number[] {
   return groups;
 }
 
+// Returns an n×(n-1) matrix: each row lists the opponents for that player in order.
+// Every player faces every other player exactly once — no BYEs.
 function buildMatchupMatrix(players: { name: string }[]): string[][] {
-  const n = players.length;
-  const matrix: string[][] = [];
-
-  for (let i = 0; i < n; i++) {
-    const row: string[] = [];
-    for (let j = 0; j < n; j++) {
-      if (i === j) {
-        row.push("-");
-      } else {
-        row.push(players[j].name);
-      }
-    }
-    matrix.push(row);
-  }
-
-  if (n === 5) {
-    for (let i = 0; i < n; i++) {
-      matrix[i][i] = "BYE";
-    }
-    matrix[0][0] = "-";
-    matrix[1][1] = "-";
-    matrix[2][2] = "-";
-    matrix[3][3] = "-";
-    matrix[4][4] = "-";
-
-    const byeMap: Record<number, number> = { 0: 4, 1: 3, 2: 2, 3: 1, 4: 0 };
-    for (let i = 0; i < n; i++) {
-      const byeOpponent = byeMap[i];
-      matrix[i][byeOpponent] = "BYE";
-    }
-  }
-
-  return matrix;
+  return players.map((_, i) =>
+    players.filter((_, j) => j !== i).map(p => p.name)
+  );
 }
 
 export default router;

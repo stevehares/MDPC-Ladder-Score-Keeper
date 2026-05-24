@@ -32,12 +32,11 @@ export default function GamesTab() {
   useEffect(() => {
     if (!session) return;
     if (!initialized.current) {
-      // First load: initialize from server state
       setPlayers(session.players.map(p => ({ ...p })));
       initialized.current = true;
       return;
     }
-    // Subsequent refetches: only add players not yet tracked locally
+    // On subsequent refetches, only add players not yet tracked locally
     setPlayers(prev => {
       const existingIds = new Set(prev.map((p: any) => p.playerId));
       const newOnes = session.players.filter(p => !existingIds.has(p.playerId));
@@ -48,9 +47,7 @@ export default function GamesTab() {
 
   const playerMap = useMemo(() => {
     const map = new Map<number, string>();
-    if (allPlayers) {
-      allPlayers.forEach(p => map.set(p.id, p.name));
-    }
+    if (allPlayers) allPlayers.forEach(p => map.set(p.id, p.name));
     return map;
   }, [allPlayers]);
 
@@ -174,6 +171,9 @@ export default function GamesTab() {
 
         {sheets?.map((group) => {
           const isPrintingThis = printAll || printingGroupId === group.groupNumber;
+          // Each player plays every other player: size-1 match columns
+          const matchCount = group.size - 1;
+
           return (
             <div
               key={group.groupNumber}
@@ -181,7 +181,9 @@ export default function GamesTab() {
             >
               <Card className="game-sheet mb-6">
                 <CardHeader className="flex flex-row items-center justify-between no-print">
-                  <CardTitle>Group {group.groupNumber} ({group.size} Players — Play to {group.pointsToWin})</CardTitle>
+                  <CardTitle>
+                    Group {group.groupNumber} — {group.size} Players &nbsp;|&nbsp; Play to {group.pointsToWin} &nbsp;|&nbsp; Switch sides at {group.switchSidesAt}
+                  </CardTitle>
                   <Button variant="secondary" size="sm" onClick={() => handlePrint(group.groupNumber)}>
                     Print
                   </Button>
@@ -189,20 +191,21 @@ export default function GamesTab() {
                 <CardContent className="print:pt-4">
                   <div className="hidden print:block mb-3 text-center">
                     <h2 className="text-xl font-bold border-b pb-1">MDPC Ladder — Group {group.groupNumber}</h2>
-                    <p className="text-sm mt-0.5">Play to {group.pointsToWin} points</p>
+                    <p className="text-sm mt-0.5">
+                      Play to {group.pointsToWin} pts &nbsp;·&nbsp; Switch sides at {group.switchSidesAt} pts
+                    </p>
                   </div>
                   <Table className="border print:border-black">
                     <TableHeader>
                       <TableRow className="print:border-black">
                         <TableHead className="w-[180px] border-r print:border-black print:text-black">Player</TableHead>
                         <TableHead className="w-14 border-r print:border-black print:text-black text-center">Drop</TableHead>
-                        {Array.from({ length: group.size - 1 }).map((_, i) => (
-                          <TableHead key={i} className="border-r print:border-black print:text-black text-center">Match {i + 1}</TableHead>
+                        {Array.from({ length: matchCount }).map((_, i) => (
+                          <TableHead key={i} className="border-r print:border-black print:text-black text-center">
+                            Game {i + 1}
+                          </TableHead>
                         ))}
-                        <TableHead className="w-16 border-r print:border-black print:text-black text-center">Total</TableHead>
-                        {group.size === 5 && (
-                          <TableHead className="w-16 print:border-black print:text-black text-center">Total+1</TableHead>
-                        )}
+                        <TableHead className="w-16 print:border-black print:text-black text-center">Total</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -216,20 +219,14 @@ export default function GamesTab() {
                           </TableCell>
                           {group.matchups[i].map((opponent, j) => (
                             <TableCell key={j} className="border-r print:border-black print:text-black text-center p-0 relative">
-                              <div className="absolute inset-0 flex flex-col items-center justify-between p-1">
+                              <div className="absolute inset-0 flex flex-col items-start justify-start p-1">
                                 <span className="text-[10px] text-muted-foreground print:text-gray-600 uppercase leading-none">
-                                  {opponent === "BYE" ? "" : opponent === "-" ? "" : `vs ${opponent}`}
+                                  vs {opponent}
                                 </span>
-                                {opponent === "BYE" && (
-                                  <span className="font-bold text-muted-foreground print:text-black my-auto">BYE</span>
-                                )}
                               </div>
                             </TableCell>
                           ))}
-                          <TableCell className="border-r print:border-black print:text-black"></TableCell>
-                          {group.size === 5 && (
-                            <TableCell className="print:border-black print:text-black"></TableCell>
-                          )}
+                          <TableCell className="print:border-black print:text-black"></TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -241,7 +238,7 @@ export default function GamesTab() {
         })}
         {sheets?.length === 0 && (
           <div className="text-center text-muted-foreground py-12 border border-dashed rounded-md bg-card no-print">
-            No game sheets generated for this week.
+            No game sheets generated for this week. Tick players above then click Generate Games.
           </div>
         )}
       </div>

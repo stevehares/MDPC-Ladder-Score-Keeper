@@ -13,7 +13,9 @@ export interface GameGroup {
   size: number;
   /** 15 for 4-player groups, 11 for 5-player groups */
   pointsToWin: number;
+  /** 8 for 4-player groups, 6 for 5-player groups */
+  switchSidesAt: number;
   players: GameGroupPlayer[];
-  /** Matrix of matchup labels (player names or BYE) */
+  /** n×(n-1) matrix of opponent names; each row lists the opponents for that player in match order */
   matchups: string[][];
 }

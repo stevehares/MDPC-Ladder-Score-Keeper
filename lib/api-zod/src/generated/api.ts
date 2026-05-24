@@ -229,6 +229,7 @@ export const GetGameSheetsResponseItem = zod.object({
   "groupNumber": zod.number(),
   "size": zod.number().describe('4 or 5 players'),
   "pointsToWin": zod.number().describe('15 for 4-player groups, 11 for 5-player groups'),
+  "switchSidesAt": zod.number().describe('8 for 4-player groups, 6 for 5-player groups'),
   "players": zod.array(zod.object({
   "playerId": zod.number(),
   "name": zod.string(),
@@ -236,7 +237,7 @@ export const GetGameSheetsResponseItem = zod.object({
   "dropScore": zod.number().nullish().describe('Week 1 score shown only if player has all 10 weeks filled'),
   "scores": zod.array(zod.number().nullable())
 })),
-  "matchups": zod.array(zod.array(zod.string())).describe('Matrix of matchup labels (player names or BYE)')
+  "matchups": zod.array(zod.array(zod.string())).describe('n×(n-1) matrix of opponent names; each row lists the opponents for that player in match order')
 })
 export const GetGameSheetsResponse = zod.array(GetGameSheetsResponseItem)
 
